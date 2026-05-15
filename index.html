@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NextBus SG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --surface: #131720;
+    --card: #1a2030;
+    --border: #232c3d;
+    --accent: #3b82f6;
+    --accent-glow: rgba(59,130,246,0.15);
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 16px);
+  }
+
+  /* ---- INPUT PANEL ---- */
+  .input-panel {
+    padding: 14px 14px 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .wordmark {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .wordmark span {
+    color: var(--accent);
+    font-size: 13px;
+  }
+
+  .search-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  input#stopCode {
+    flex: 1;
+    height: 48px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    padding: 0 14px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    -moz-appearance: textfield;
+  }
+
+  input#stopCode::-webkit-outer-spin-button,
+  input#stopCode::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  input#stopCode::placeholder {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+  }
+
+  input#stopCode:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .btn-search {
+    height: 48px;
+    padding: 0 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .btn-search:hover { background: #2563eb; }
+  .btn-search:active { transform: scale(0.97); }
+
+  .btn-gps {
+    width: 100%;
+    height: 48px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .btn-gps:hover {
+    background: var(--card);
+    border-color: var(--accent);
+  }
+
+  .btn-gps:active { transform: scale(0.98); }
+
+  .gps-icon {
+    width: 16px; height: 16px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  /* ---- CONTENT AREA ---- */
+  #content {
+    padding: 12px 14px;
+  }
+
+  /* ---- LOADING ---- */
+  .loader-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 52px 0;
+    gap: 14px;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- ERROR / EMPTY ---- */
+  .msg-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 18px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .msg-box.error {
+    border-color: rgba(239,68,68,0.35);
+    background: rgba(239,68,68,0.07);
+    color: #fca5a5;
+  }
+
+  .msg-icon { font-size: 22px; margin-bottom: 6px; }
+
+  /* ---- STOP CARD ---- */
+  .stop-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    overflow: hidden;
+    animation: fadeUp 0.2s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .stop-header {
+    padding: 10px 12px;
+    background: rgba(59,130,246,0.07);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .stop-code {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+
+  .stop-name {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+
+  .stop-dist {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+
+  /* ---- TABLE ---- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  thead th {
+    padding: 7px 8px;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  thead th:last-child, thead th:nth-child(3) { text-align: center; }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(35,44,61,0.5);
+    transition: background 0.1s;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  td {
+    padding: 9px 8px;
+    font-size: 13px;
+    vertical-align: middle;
+  }
+
+  .bus-no {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .arrivals-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .arrival-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .badge-green  { background: rgba(34,197,94,0.15);  color: #4ade80; }
+  .badge-yellow { background: rgba(234,179,8,0.15);  color: #fbbf24; }
+  .badge-red    { background: rgba(239,68,68,0.15);  color: #f87171; }
+  .badge-na     { background: rgba(100,116,139,0.1); color: var(--muted); font-size: 10px; }
+
+  .badge-sub { font-size: 10px; color: var(--muted); margin-left: 2px; font-weight: 400; }
+
+  .load-type {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 1px;
+  }
+
+  .load-seats  { color: #4ade80; }
+  .load-stand  { color: #fbbf24; }
+  .load-full   { color: #f87171; }
+
+  /* ---- FOOTER ---- */
+  .data-footer {
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    padding: 8px 0 4px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ---- NEARBY SECTION HEADER ---- */
+  .section-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 4px 0 8px;
+  }
+
+  /* ---- REFRESH BUTTON ---- */
+  .refresh-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .btn-refresh {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 0;
+    letter-spacing: 0.04em;
+    transition: color 0.15s;
+  }
+
+  .btn-refresh:hover { color: var(--text); }
+
+  .refresh-icon {
+    width: 12px; height: 12px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .timestamp {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ---- IDLE STATE ---- */
+  .idle-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 0 32px;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .idle-icon {
+    width: 48px; height: 48px;
+    stroke: var(--border);
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    margin-bottom: 4px;
+  }
+
+  .idle-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .idle-sub {
+    font-size: 11px;
+    color: var(--border);
+    letter-spacing: 0.06em;
+    line-height: 1.6;
+    max-width: 240px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="input-panel">
+    <div class="wordmark">
+      <span>●</span> NextBus SG
+    </div>
+    <div class="search-row">
+      <input
+        id="stopCode"
+        type="tel"
+        inputmode="numeric"
+        maxlength="5"
+        placeholder="Bus stop code (e.g. 83139)"
+        autocomplete="off"
+      />
+      <button class="btn-search" id="btnSearch">GO</button>
+    </div>
+    <button class="btn-gps" id="btnGps">
+      <svg class="gps-icon" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        <circle cx="12" cy="12" r="8" stroke-dasharray="2 2"/>
+      </svg>
+      Detect Nearest Bus Stops
+    </button>
+  </div>
+  <div id="content">
+    <div class="idle-state" id="idleState">
+      <svg class="idle-icon" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="14" rx="2"/>
+        <path d="M8 6V4h8v2"/>
+        <circle cx="8.5" cy="13" r="1"/>
+        <circle cx="15.5" cy="13" r="1"/>
+        <path d="M8.5 17h7"/>
+      </svg>
+      <div class="idle-title">Enter a stop code or use GPS</div>
+      <div class="idle-sub">Get live bus arrivals for any Singapore bus stop instantly</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// Configuration — edit these two lines only
+// ─────────────────────────────────────────────
+// 1. Deploy the Cloudflare Worker (see README.md) and paste your worker URL below.
+// 2. Leave PROXY_URL as the empty string to run in DEMO mode with mock data.
+
+const PROXY_URL = ''; // ← e.g. 'https://sg-bus-proxy.YOUR-SUBDOMAIN.workers.dev'
+
+// ─────────────────────────────────────────────
+// Utilities
+// ─────────────────────────────────────────────
+
+function formatArrival(mins) {
+  if (mins === null || mins === undefined) return { text: '–', cls: 'badge-na' };
+  if (mins <= 0) return { text: 'Arr', cls: 'badge-green' };
+  if (mins === 1) return { text: '1 min', cls: 'badge-green' };
+  if (mins < 3)  return { text: `${mins} mins`, cls: 'badge-green' };
+  if (mins <= 8) return { text: `${mins} mins`, cls: 'badge-yellow' };
+  return { text: `${mins} mins`, cls: 'badge-red' };
+}
+
+function loadClass(code) {
+  if (!code) return '';
+  if (code === 'SEA') return 'load-seats';
+  if (code === 'SDA') return 'load-stand';
+  if (code === 'LSD') return 'load-full';
+  return '';
+}
+
+function loadLabel(code) {
+  if (code === 'SEA') return 'Seats';
+  if (code === 'SDA') return 'Standing';
+  if (code === 'LSD') return 'Full';
+  return '';
+}
+
+function busTypeLabel(code) {
+  if (code === 'SD') return 'Single';
+  if (code === 'DD') return 'Double';
+  if (code === 'BD') return 'Bendy';
+  return '';
+}
+
+function minsFromIso(isoStr) {
+  if (!isoStr || isoStr === '') return null;
+  const diff = (new Date(isoStr) - Date.now()) / 60000;
+  return Math.round(diff);
+}
+
+function timeNow() {
+  return new Date().toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// ─────────────────────────────────────────────
+// Mock data (used as fallback when API unavailable)
+// ─────────────────────────────────────────────
+
+const MOCK_STOPS = {
+  '83139': { code: '83139', name: 'Tampines Int', road: 'Tampines Ave 5' },
+  '83009': { code: '83009', name: 'Opp Tampines Stn', road: 'Tampines Ave 4' },
+  '75009': { code: '75009', name: 'Bedok Int', road: 'New Upper Changi Rd' },
+  '01012': { code: '01012', name: 'Victoria St', road: 'Victoria St' },
+  '14141': { code: '14141', name: 'Outram Park MRT', road: 'New Bridge Rd' },
+  '65199': { code: '65199', name: 'Jurong East Int', road: 'Jurong East Ave 1' },
+  '52009': { code: '52009', name: 'Bishan Int', road: 'Bishan Rd' },
+};
+
+function generateMockArrivals(stopCode) {
+  const services = {
+    '83139': ['65', '65B', '67', '68', '69', '65M'],
+    '83009': ['65', '65B', '67', '68'],
+    '75009': ['2', '3', '9', '65', '222'],
+    '01012': ['7', '14', '65', '131', '145', '167'],
+    '14141': ['5', '33', '63', '75', '175', '970'],
+    '65199': ['52', '66', '98', '98M', '99', '182', '333'],
+    '52009': ['13', '52', '53', '54', '57', '132', '410G'],
+  };
+
+  const busTypes = ['SD', 'DD', 'BD'];
+  const loads = ['SEA', 'SEA', 'SDA', 'SDA', 'LSD'];
+  const svcs = services[stopCode] || ['10', '14', '65', '166', '190'];
+
+  return svcs.map(no => {
+    const t1 = Math.floor(Math.random() * 12);
+    const t2 = t1 + 3 + Math.floor(Math.random() * 10);
+    const t3 = t2 + 5 + Math.floor(Math.random() * 10);
+    return {
+      ServiceNo: no,
+      Operator: 'SBST',
+      NextBus: {
+        EstimatedArrival: new Date(Date.now() + t1 * 60000).toISOString(),
+        Load: loads[Math.floor(Math.random() * loads.length)],
+        Type: busTypes[Math.floor(Math.random() * busTypes.length)],
+      },
+      NextBus2: {
+        EstimatedArrival: new Date(Date.now() + t2 * 60000).toISOString(),
+        Load: loads[Math.floor(Math.random() * loads.length)],
+        Type: busTypes[Math.floor(Math.random() * busTypes.length)],
+      },
+      NextBus3: {
+        EstimatedArrival: new Date(Date.now() + t3 * 60000).toISOString(),
+        Load: loads[Math.floor(Math.random() * loads.length)],
+        Type: busTypes[Math.floor(Math.random() * busTypes.length)],
+      },
+    };
+  });
+}
+
+// ─────────────────────────────────────────────
+// Embedded bus stop dataset (representative sample)
+// For full GPS nearby search, replace BUS_STOPS with the complete LTA dataset
+// exported from: https://datamall.lta.gov.sg/content/datamall/en/static-data.html
+// (BusStops.zip → parse into the same {code, name, road, lat, lon} shape)
+// ─────────────────────────────────────────────
+
+const BUS_STOPS = [
+  { code:'83139', name:'Tampines Int',           road:'Tampines Ave 5',         lat:1.35484, lon:103.94388 },
+  { code:'83009', name:'Opp Tampines Stn',        road:'Tampines Ave 4',         lat:1.35273, lon:103.94525 },
+  { code:'83219', name:'Blk 871',                 road:'Tampines St 84',         lat:1.35712, lon:103.94614 },
+  { code:'75009', name:'Bedok Int',               road:'New Upper Changi Rd',    lat:1.32407, lon:103.93010 },
+  { code:'75019', name:'Opp Bedok Stn',           road:'New Upper Changi Rd',    lat:1.32451, lon:103.92952 },
+  { code:'01012', name:'Victoria St',             road:'Victoria St',            lat:1.29977, lon:103.85429 },
+  { code:'01019', name:'Bras Basah Cplx',         road:'Bras Basah Rd',          lat:1.29806, lon:103.85041 },
+  { code:'14141', name:'Outram Park MRT',         road:'New Bridge Rd',          lat:1.28073, lon:103.83961 },
+  { code:'14009', name:'Opposite Outram Pk Stn',  road:'New Bridge Rd',          lat:1.28028, lon:103.83999 },
+  { code:'65199', name:'Jurong East Int',         road:'Jurong East Ave 1',      lat:1.33361, lon:103.74180 },
+  { code:'65009', name:'Opp Jurong East Stn',     road:'Jurong East Ave 1',      lat:1.33326, lon:103.74256 },
+  { code:'52009', name:'Bishan Int',              road:'Bishan Rd',              lat:1.35012, lon:103.84877 },
+  { code:'52001', name:'Opp Bishan Stn',          road:'Bishan Rd',              lat:1.35063, lon:103.84812 },
+  { code:'59009', name:'Yishun Int',              road:'Yishun Ave 2',           lat:1.42901, lon:103.83514 },
+  { code:'59019', name:'Opp Yishun Stn',          road:'Yishun Ave 2',           lat:1.42936, lon:103.83476 },
+  { code:'44009', name:'Ang Mo Kio Int',          road:'Ang Mo Kio Ave 3',       lat:1.37028, lon:103.84905 },
+  { code:'44019', name:'Opp Ang Mo Kio Stn',      road:'Ang Mo Kio Ave 3',       lat:1.36994, lon:103.84942 },
+  { code:'22009', name:'Clementi Int',            road:'Clementi Ave 1',         lat:1.31522, lon:103.76509 },
+  { code:'17009', name:'Orchard Stn Exit A',      road:'Orchard Rd',             lat:1.30439, lon:103.83218 },
+  { code:'09022', name:'Bugis Stn Exit B',        road:'Victoria St',            lat:1.30031, lon:103.85558 },
+  { code:'03222', name:'Raffles Place Stn',       road:'Raffles Pl',             lat:1.28393, lon:103.85132 },
+  { code:'11391', name:'Buona Vista Stn',         road:'Holland Rd',             lat:1.30699, lon:103.79004 },
+  { code:'28009', name:'Boon Lay Int',            road:'Jurong West Central 1',  lat:1.33873, lon:103.70620 },
+  { code:'84009', name:'Pasir Ris Int',           road:'Pasir Ris Central',      lat:1.37268, lon:103.94937 },
+  { code:'64009', name:'Choa Chu Kang Int',       road:'Choa Chu Kang Central',  lat:1.38531, lon:103.74518 },
+  { code:'46009', name:'Woodlands Int',           road:'Woodlands Square',       lat:1.43693, lon:103.78648 },
+  { code:'43009', name:'Sengkang Int',            road:'Sengkang Central',       lat:1.39178, lon:103.89499 },
+  { code:'67009', name:'Punggol Int',             road:'Punggol Central',        lat:1.40527, lon:103.90225 },
+  { code:'10009', name:'HarbourFront Int',        road:'Telok Blangah Rd',       lat:1.26520, lon:103.82101 },
+  { code:'04222', name:'Shenton Way',             road:'Shenton Way',            lat:1.27738, lon:103.84715 },
+];
+
+// ─────────────────────────────────────────────
+// API calls (with fallback to mock)
+// ─────────────────────────────────────────────
+
+const USE_MOCK = (PROXY_URL === '');
+
+async function fetchArrivals(stopCode) {
+  if (USE_MOCK) {
+    await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
+    return generateMockArrivals(stopCode);
+  }
+  const url = `${PROXY_URL}?BusStopCode=${encodeURIComponent(stopCode)}`;
+  const resp = await fetch(url);
+  if (resp.status === 404 || resp.status === 400) throw new Error('stop_not_found');
+  if (!resp.ok) throw new Error('fetch_error');
+  const data = await resp.json();
+  if (!data.Services || data.Services.length === 0) throw new Error('no_services');
+  return data.Services;
+}
+
+async function fetchNearbyStops(lat, lon) {
+  if (USE_MOCK) {
+    await new Promise(r => setTimeout(r, 800));
+    // Score all mock stops by distance and return closest 3
+    return Object.values(MOCK_STOPS)
+      .map(s => ({ ...s, dist: Math.round(80 + Math.random() * 300) }))
+      .slice(0, 3);
+  }
+  // Use embedded BUS_STOPS dataset for geospatial nearest-stop lookup
+  const ranked = BUS_STOPS
+    .map(s => ({ ...s, dist: Math.round(haversine(lat, lon, s.lat, s.lon)) }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 3);
+  return ranked;
+}
+
+async function fetchStopInfo(stopCode) {
+  // Look up in embedded dataset first; fall back to code-only
+  const found = BUS_STOPS.find(s => s.code === stopCode);
+  if (found) return found;
+  if (USE_MOCK) return MOCK_STOPS[stopCode] || { code: stopCode, name: '', road: '' };
+  return { code: stopCode, name: '', road: '' };
+}
+
+// ─────────────────────────────────────────────
+// Rendering
+// ─────────────────────────────────────────────
+
+function renderBadge(mins) {
+  const { text, cls } = formatArrival(mins);
+  return `<span class="arrival-badge ${cls}">${text}</span>`;
+}
+
+function renderArrivalCell(bus) {
+  const m = minsFromIso(bus?.EstimatedArrival);
+  const { text, cls } = formatArrival(m);
+  const lbl = loadLabel(bus?.Load);
+  const lClass = loadClass(bus?.Load);
+  const typeLbl = busTypeLabel(bus?.Type);
+  return `
+    <div>
+      <span class="arrival-badge ${cls}">${text}</span>
+      ${lbl ? `<span class="load-type ${lClass}" style="margin-left:5px">${lbl}</span>` : ''}
+      ${typeLbl ? `<span class="load-type" style="margin-left:3px;color:var(--muted)">· ${typeLbl}</span>` : ''}
+    </div>`;
+}
+
+function renderStopCard(stop, services, dist) {
+  const distStr = dist ? `${dist < 1000 ? dist + 'm' : (dist/1000).toFixed(1) + 'km'}` : '';
+  const rows = services.map(svc => `
+    <tr>
+      <td><span class="bus-no">${svc.ServiceNo}</span></td>
+      <td>${renderArrivalCell(svc.NextBus)}</td>
+      <td>${renderArrivalCell(svc.NextBus2)}</td>
+      <td>${renderArrivalCell(svc.NextBus3)}</td>
+    </tr>
+  `).join('');
+
+  return `
+    <div class="stop-card">
+      <div class="stop-header">
+        <span class="stop-code">${stop.code}</span>
+        <span class="stop-name">${[stop.name, stop.road].filter(Boolean).join(' · ')}</span>
+        ${distStr ? `<span class="stop-dist">${distStr}</span>` : ''}
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Bus</th>
+            <th>Next</th>
+            <th>2nd</th>
+            <th>3rd</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderLoading(msg = 'Fetching arrivals…') {
+  return `<div class="loader-wrap">
+    <div class="spinner"></div>
+    <span>${msg}</span>
+  </div>`;
+}
+
+function renderError(msg) {
+  return `<div class="msg-box error">
+    <div class="msg-icon">⚠</div>
+    <div>${msg}</div>
+  </div>`;
+}
+
+function renderEmpty() {
+  return `<div class="msg-box">
+    <div class="msg-icon">🚌</div>
+    <div>No bus services found for this stop right now.</div>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+// State & controller
+// ─────────────────────────────────────────────
+
+let currentStopCode = null;
+let refreshTimer = null;
+
+const content = document.getElementById('content');
+const input = document.getElementById('stopCode');
+const btnSearch = document.getElementById('btnSearch');
+const btnGps = document.getElementById('btnGps');
+
+function setContent(html) {
+  content.innerHTML = html;
+}
+
+function clearRefresh() {
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+}
+
+async function loadStop(stopCode, dist) {
+  clearRefresh();
+  currentStopCode = stopCode;
+  setContent(renderLoading());
+
+  try {
+    const [services, stop] = await Promise.all([
+      fetchArrivals(stopCode),
+      fetchStopInfo(stopCode),
+    ]);
+
+    if (!services || services.length === 0) {
+      setContent(renderEmpty()); return;
+    }
+
+    renderStopResults([{ stop, services, dist }]);
+
+    // Auto-refresh every 30 s
+    refreshTimer = setInterval(() => silentRefresh(stopCode, dist), 30000);
+
+  } catch (e) {
+    if (e.message === 'stop_not_found' || e.message === 'no_services') {
+      setContent(renderError('Invalid bus stop code. Please check and try again.'));
+    } else {
+      setContent(renderError('Unable to fetch bus arrivals. Check your connection and try again.'));
+    }
+  }
+}
+
+async function silentRefresh(stopCode, dist) {
+  try {
+    const [services, stop] = await Promise.all([
+      fetchArrivals(stopCode),
+      fetchStopInfo(stopCode),
+    ]);
+    if (services && services.length > 0) {
+      renderStopResults([{ stop, services, dist }], true);
+    }
+  } catch (_) {}
+}
+
+function renderStopResults(stopsData, silent = false) {
+  const cards = stopsData.map(({ stop, services, dist }) =>
+    renderStopCard(stop, services, dist)
+  ).join('');
+
+  const ts = timeNow();
+  const mockNote = USE_MOCK
+    ? `<span style="color:var(--accent);letter-spacing:0.04em"> · DEMO MODE</span>`
+    : '';
+
+  content.innerHTML = `
+    <div class="refresh-bar">
+      <button class="btn-refresh" id="btnRefresh">
+        <svg class="refresh-icon" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        Refresh
+      </button>
+      <span class="timestamp">Updated ${ts}${mockNote}</span>
+    </div>
+    ${cards}
+    <div class="data-footer">Data: LTA DataMall · Refreshes every 30s</div>
+  `;
+
+  document.getElementById('btnRefresh')?.addEventListener('click', () => {
+    loadStop(currentStopCode);
+  });
+}
+
+async function handleSearch() {
+  const code = input.value.trim();
+  if (!/^\d{5}$/.test(code)) {
+    input.focus();
+    input.style.borderColor = 'var(--red)';
+    input.style.boxShadow = '0 0 0 3px rgba(239,68,68,0.15)';
+    setTimeout(() => {
+      input.style.borderColor = '';
+      input.style.boxShadow = '';
+    }, 1200);
+    return;
+  }
+  input.blur();
+  await loadStop(code);
+}
+
+async function handleGps() {
+  clearRefresh();
+  if (!navigator.geolocation) {
+    setContent(renderError('Geolocation is not supported by your browser.'));
+    return;
+  }
+
+  setContent(renderLoading('Getting your location…'));
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const { latitude, longitude } = pos.coords;
+      setContent(renderLoading('Finding nearby bus stops…'));
+      try {
+        const nearbyStops = await fetchNearbyStops(latitude, longitude);
+
+        if (!nearbyStops.length) {
+          setContent(renderError('No bus stops found near your location.'));
+          return;
+        }
+
+        setContent(renderLoading('Loading arrivals…'));
+
+        // Load arrivals for up to 3 nearest stops
+        const results = await Promise.all(
+          nearbyStops.slice(0, 3).map(async s => {
+            const services = await fetchArrivals(s.code);
+            return { stop: s, services, dist: Math.round(s.dist) };
+          })
+        );
+
+        const valid = results.filter(r => r.services?.length > 0);
+        if (!valid.length) { setContent(renderEmpty()); return; }
+
+        renderStopResults(valid);
+
+        // Input shows nearest stop code
+        input.value = nearbyStops[0].code;
+        currentStopCode = nearbyStops[0].code;
+
+        // Auto-refresh using first stop
+        refreshTimer = setInterval(() => {
+          silentRefresh(nearbyStops[0].code, Math.round(nearbyStops[0].dist));
+        }, 30000);
+
+      } catch (e) {
+        setContent(renderError('Could not load nearby bus stops. Try entering a stop code manually.'));
+      }
+    },
+    err => {
+      const msg = err.code === 1
+        ? 'Location access denied. Please allow location permission or enter a stop code manually.'
+        : 'Could not detect your location. Please enter a bus stop code manually.';
+      setContent(renderError(msg));
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
+}
+
+// ─────────────────────────────────────────────
+// Event listeners
+// ─────────────────────────────────────────────
+
+btnSearch.addEventListener('click', handleSearch);
+btnGps.addEventListener('click', handleGps);
+
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleSearch();
+});
+
+input.addEventListener('input', () => {
+  // Strip non-digits
+  input.value = input.value.replace(/\D/g, '').slice(0, 5);
+});
+
+// ─────────────────────────────────────────────
+// Cleanup on page hide
+// ─────────────────────────────────────────────
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearRefresh();
+  else if (currentStopCode) {
+    silentRefresh(currentStopCode);
+    refreshTimer = setInterval(() => silentRefresh(currentStopCode), 30000);
+  }
+});
+
+// ─────────────────────────────────────────────
+// Demo: auto-load a sample stop for preview
+// ─────────────────────────────────────────────
+if (USE_MOCK) {
+  // Auto-load Tampines Int as a demo on page open
+  setTimeout(() => {
+    input.value = '83139';
+    loadStop('83139');
+  }, 300);
+}
+</script>
+</body>
+</html>
